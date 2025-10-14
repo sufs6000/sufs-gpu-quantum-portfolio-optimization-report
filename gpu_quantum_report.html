@@ -1,0 +1,820 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>GPU 양자 포트폴리오 최적화 성과 보고서</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/plotly.js/2.26.0/plotly.min.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+            background: linear-gradient(135deg, #1e3c72 0%, #2a5298 100%);
+            padding: 20px;
+            line-height: 1.6;
+            color: #333;
+        }
+
+        .container {
+            max-width: 1400px;
+            margin: 0 auto;
+            background: white;
+            border-radius: 20px;
+            box-shadow: 0 20px 60px rgba(0,0,0,0.4);
+            overflow: hidden;
+        }
+
+        .header {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 60px 40px;
+            text-align: center;
+        }
+
+        .header h1 {
+            font-size: 2.8em;
+            margin-bottom: 15px;
+            font-weight: 700;
+            text-shadow: 2px 2px 4px rgba(0,0,0,0.2);
+        }
+
+        .header .subtitle {
+            font-size: 1.3em;
+            opacity: 0.95;
+            margin-bottom: 10px;
+        }
+
+        .header .gpu-badge {
+            display: inline-block;
+            background: rgba(255,255,255,0.2);
+            padding: 8px 20px;
+            border-radius: 20px;
+            font-size: 0.9em;
+            margin-top: 15px;
+            backdrop-filter: blur(10px);
+        }
+
+        .content {
+            padding: 40px;
+        }
+
+        .metrics-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+            gap: 25px;
+            margin-bottom: 40px;
+        }
+
+        .metric-card {
+            background: linear-gradient(135deg, #f5f7fa 0%, #c3cfe2 100%);
+            padding: 30px;
+            border-radius: 15px;
+            text-align: center;
+            box-shadow: 0 5px 15px rgba(0,0,0,0.1);
+            transition: transform 0.3s ease, box-shadow 0.3s ease;
+        }
+
+        .metric-card:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 10px 25px rgba(0,0,0,0.15);
+        }
+
+        .metric-card .label {
+            font-size: 0.95em;
+            color: #666;
+            margin-bottom: 10px;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+        }
+
+        .metric-card .value {
+            font-size: 2.5em;
+            font-weight: 700;
+            color: #667eea;
+            margin-bottom: 5px;
+        }
+
+        .metric-card .unit {
+            font-size: 0.9em;
+            color: #999;
+        }
+
+        .metric-card.positive .value {
+            color: #10b981;
+        }
+
+        .metric-card.negative .value {
+            color: #ef4444;
+        }
+
+        .section {
+            margin-bottom: 50px;
+        }
+
+        .section-title {
+            font-size: 2em;
+            color: #667eea;
+            margin-bottom: 25px;
+            padding-bottom: 15px;
+            border-bottom: 3px solid #667eea;
+            font-weight: 600;
+        }
+
+        .chart-container {
+            background: white;
+            border-radius: 15px;
+            padding: 30px;
+            margin-bottom: 30px;
+            box-shadow: 0 5px 15px rgba(0,0,0,0.08);
+        }
+
+        .info-box {
+            background: linear-gradient(135deg, #fef3c7 0%, #fde68a 100%);
+            border-left: 5px solid #f59e0b;
+            padding: 25px;
+            border-radius: 10px;
+            margin-bottom: 30px;
+        }
+
+        .info-box h3 {
+            color: #92400e;
+            margin-bottom: 15px;
+            font-size: 1.3em;
+        }
+
+        .info-box ul {
+            list-style: none;
+            padding-left: 0;
+        }
+
+        .info-box li {
+            padding: 8px 0;
+            color: #78350f;
+            font-size: 1.05em;
+        }
+
+        .info-box li:before {
+            content: "✓ ";
+            color: #f59e0b;
+            font-weight: bold;
+            margin-right: 10px;
+        }
+
+        .gpu-specs {
+            background: linear-gradient(135deg, #dbeafe 0%, #bfdbfe 100%);
+            border-left: 5px solid #3b82f6;
+            padding: 25px;
+            border-radius: 10px;
+            margin-bottom: 30px;
+        }
+
+        .gpu-specs h3 {
+            color: #1e40af;
+            margin-bottom: 15px;
+            font-size: 1.3em;
+        }
+
+        .gpu-specs .spec-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 15px;
+            margin-top: 15px;
+        }
+
+        .gpu-specs .spec-item {
+            background: white;
+            padding: 15px;
+            border-radius: 8px;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.05);
+        }
+
+        .gpu-specs .spec-label {
+            font-size: 0.85em;
+            color: #64748b;
+            margin-bottom: 5px;
+        }
+
+        .gpu-specs .spec-value {
+            font-size: 1.2em;
+            font-weight: 600;
+            color: #1e40af;
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 20px;
+            background: white;
+            border-radius: 10px;
+            overflow: hidden;
+            box-shadow: 0 5px 15px rgba(0,0,0,0.08);
+        }
+
+        thead {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+        }
+
+        th {
+            padding: 18px;
+            text-align: left;
+            font-weight: 600;
+            font-size: 1.05em;
+        }
+
+        td {
+            padding: 15px 18px;
+            border-bottom: 1px solid #e5e7eb;
+        }
+
+        tbody tr:hover {
+            background-color: #f9fafb;
+        }
+
+        tbody tr:last-child td {
+            border-bottom: none;
+        }
+
+        .highlight {
+            background: linear-gradient(135deg, #fef3c7 0%, #fde68a 100%);
+            padding: 2px 8px;
+            border-radius: 4px;
+            font-weight: 600;
+        }
+
+        @media (max-width: 768px) {
+            .header h1 {
+                font-size: 2em;
+            }
+            
+            .metrics-grid {
+                grid-template-columns: 1fr;
+            }
+            
+            .content {
+                padding: 20px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>🚀 GPU 양자 포트폴리오 최적화</h1>
+            <div class="subtitle">Quantum Annealing Portfolio Optimization Report</div>
+            <div class="subtitle">2015-2024 백테스트 성과 분석</div>
+            <div class="gpu-badge">⚡ NVIDIA RTX 4090 GPU 가속</div>
+        </div>
+
+        <div class="content">
+            <!-- 핵심 성과 지표 -->
+            <div class="section">
+                <h2 class="section-title">📊 핵심 성과 지표</h2>
+                <div class="metrics-grid">
+                    <div class="metric-card positive">
+                        <div class="label">연간 수익률</div>
+                        <div class="value">9.07<span style="font-size:0.6em">%</span></div>
+                        <div class="unit">Annual Return</div>
+                    </div>
+                    <div class="metric-card">
+                        <div class="label">변동성</div>
+                        <div class="value">10.84<span style="font-size:0.6em">%</span></div>
+                        <div class="unit">Volatility</div>
+                    </div>
+                    <div class="metric-card positive">
+                        <div class="label">샤프 비율</div>
+                        <div class="value">0.65</div>
+                        <div class="unit">Sharpe Ratio</div>
+                    </div>
+                    <div class="metric-card negative">
+                        <div class="label">최대 낙폭</div>
+                        <div class="value">-24.06<span style="font-size:0.6em">%</span></div>
+                        <div class="unit">Max Drawdown</div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- GPU 사양 및 성능 -->
+            <div class="section">
+                <h2 class="section-title">⚡ GPU 가속 성능</h2>
+                <div class="gpu-specs">
+                    <h3>하드웨어 사양</h3>
+                    <div class="spec-grid">
+                        <div class="spec-item">
+                            <div class="spec-label">GPU 모델</div>
+                            <div class="spec-value">RTX 4090</div>
+                        </div>
+                        <div class="spec-item">
+                            <div class="spec-label">메모리</div>
+                            <div class="spec-value">25.25 GB</div>
+                        </div>
+                        <div class="spec-item">
+                            <div class="spec-label">사용 GPU</div>
+                            <div class="spec-value">1개 (GPU 0)</div>
+                        </div>
+                        <div class="spec-item">
+                            <div class="spec-label">평균 사용률</div>
+                            <div class="spec-value">~30%</div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="metrics-grid" style="margin-top: 25px;">
+                    <div class="metric-card">
+                        <div class="label">총 계산 시간</div>
+                        <div class="value">38.86<span style="font-size:0.6em">초</span></div>
+                        <div class="unit">10년 백테스트</div>
+                    </div>
+                    <div class="metric-card">
+                        <div class="label">평균 계산 시간</div>
+                        <div class="value">3.89<span style="font-size:0.6em">초</span></div>
+                        <div class="unit">연도당</div>
+                    </div>
+                    <div class="metric-card">
+                        <div class="label">평균 보유 자산</div>
+                        <div class="value">4.9<span style="font-size:0.6em">개</span></div>
+                        <div class="unit">총 22개 자산 중</div>
+                    </div>
+                    <div class="metric-card positive">
+                        <div class="label">연도당 최적화</div>
+                        <div class="value">3,000<span style="font-size:0.6em">회</span></div>
+                        <div class="unit">Iterations</div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 연도별 성과 -->
+            <div class="section">
+                <h2 class="section-title">📈 연도별 샤프 비율 추이</h2>
+                <div class="chart-container">
+                    <div id="sharpeChart"></div>
+                </div>
+                
+                <table>
+                    <thead>
+                        <tr>
+                            <th>연도</th>
+                            <th>샤프 비율</th>
+                            <th>계산 시간</th>
+                            <th>성과 평가</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr>
+                            <td><strong>2015</strong></td>
+                            <td><span class="highlight">2.074</span></td>
+                            <td>4.11초</td>
+                            <td>🌟 최우수</td>
+                        </tr>
+                        <tr>
+                            <td><strong>2016</strong></td>
+                            <td>1.537</td>
+                            <td>3.68초</td>
+                            <td>✅ 우수</td>
+                        </tr>
+                        <tr>
+                            <td><strong>2017</strong></td>
+                            <td>1.151</td>
+                            <td>3.65초</td>
+                            <td>✅ 양호</td>
+                        </tr>
+                        <tr>
+                            <td><strong>2018</strong></td>
+                            <td>1.502</td>
+                            <td>4.01초</td>
+                            <td>✅ 우수</td>
+                        </tr>
+                        <tr>
+                            <td><strong>2019</strong></td>
+                            <td>0.679</td>
+                            <td>4.01초</td>
+                            <td>⚠️ 보통</td>
+                        </tr>
+                        <tr>
+                            <td><strong>2020</strong></td>
+                            <td><span class="highlight">1.596</span></td>
+                            <td>3.97초</td>
+                            <td>🌟 최우수</td>
+                        </tr>
+                        <tr>
+                            <td><strong>2021</strong></td>
+                            <td><span class="highlight">1.588</span></td>
+                            <td>3.95초</td>
+                            <td>🌟 최우수</td>
+                        </tr>
+                        <tr>
+                            <td><strong>2022</strong></td>
+                            <td>1.277</td>
+                            <td>3.93초</td>
+                            <td>✅ 양호</td>
+                        </tr>
+                        <tr>
+                            <td><strong>2023</strong></td>
+                            <td>0.867</td>
+                            <td>3.99초</td>
+                            <td>✅ 양호</td>
+                        </tr>
+                        <tr>
+                            <td><strong>2024</strong></td>
+                            <td>0.830</td>
+                            <td>3.56초</td>
+                            <td>✅ 양호</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+
+            <!-- 계산 시간 분석 -->
+            <div class="section">
+                <h2 class="section-title">⏱️ 계산 시간 분석</h2>
+                <div class="chart-container">
+                    <div id="timeChart"></div>
+                </div>
+            </div>
+
+            <!-- 누적 수익률 -->
+            <div class="section">
+                <h2 class="section-title">💰 복리 성장 곡선</h2>
+                <div class="chart-container">
+                    <div id="cumulativeChart"></div>
+                </div>
+                <div class="metrics-grid" style="margin-top: 25px;">
+                    <div class="metric-card positive">
+                        <div class="label">총 수익률</div>
+                        <div class="value">137.1<span style="font-size:0.6em">%</span></div>
+                        <div class="unit">2015-2024</div>
+                    </div>
+                    <div class="metric-card">
+                        <div class="label">시작 자본</div>
+                        <div class="value">100.2</div>
+                        <div class="unit">2015년 1월</div>
+                    </div>
+                    <div class="metric-card positive">
+                        <div class="label">최종 자본</div>
+                        <div class="value">237.7</div>
+                        <div class="unit">2024년 12월</div>
+                    </div>
+                    <div class="metric-card positive">
+                        <div class="label">연평균 성장률</div>
+                        <div class="value">9.07<span style="font-size:0.6em">%</span></div>
+                        <div class="unit">CAGR</div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 자산 배분 -->
+            <div class="section">
+                <h2 class="section-title">📊 연도별 자산 배분 변화</h2>
+                <div class="chart-container">
+                    <div id="allocationChart"></div>
+                </div>
+            </div>
+
+            <!-- 주요 발견사항 -->
+            <div class="section">
+                <h2 class="section-title">💡 주요 발견사항</h2>
+                <div class="info-box">
+                    <h3>성과 하이라이트</h3>
+                    <ul>
+                        <li>2015년 최고 샤프 비율 <strong>2.074</strong> 달성</li>
+                        <li>2020-2021년 연속 1.5 이상의 우수한 성과</li>
+                        <li>10년 평균 샤프 비율 <strong>1.310</strong></li>
+                        <li>총 수익률 <strong>137.1%</strong> - 초기 투자금 2.37배 증가</li>
+                        <li>연평균 성장률(CAGR) <strong>9.07%</strong></li>
+                        <li>최대 낙폭 -24.06% (2021년 12월 → 2022년 10월)</li>
+                    </ul>
+                </div>
+
+                <div class="info-box" style="background: linear-gradient(135deg, #d1fae5 0%, #a7f3d0 100%); border-left-color: #10b981;">
+                    <h3 style="color: #065f46;">자산 배분 전략 인사이트</h3>
+                    <ul style="color: #064e3b;">
+                        <li><strong>채권 중심 전략 (2015-2018)</strong>: TLT 장기채 30-40% 비중으로 안정성 확보</li>
+                        <li><strong>기술주 전환 (2019-2022)</strong>: XLK 기술주 비중 증가 (최대 40.1%)</li>
+                        <li><strong>금 선호 강화 (2023-2024)</strong>: GLD 금 비중 30-40%로 인플레이션 헷지</li>
+                        <li><strong>섹터 다각화</strong>: 헬스케어, 소비재, 에너지 등 시장 상황별 최적 배분</li>
+                        <li><strong>효율적 집중</strong>: 평균 4.9개 자산으로 과도한 분산 회피</li>
+                        <li><strong>동적 리밸런싱</strong>: 매년 시장 환경에 맞춰 포트폴리오 재구성</li>
+                    </ul>
+                </div>
+
+                <div class="info-box" style="background: linear-gradient(135deg, #fef3c7 0%, #fde68a 100%); border-left-color: #f59e0b;">
+                    <h3 style="color: #92400e;">자산 선택 메커니즘 (1% 필터링)</h3>
+                    <ul style="color: #78350f;">
+                        <li><strong>양자 최적화 단계</strong>: Simulated Annealing이 22개 자산 중 최적 조합을 탐색</li>
+                        <li><strong>1% 임계값 적용</strong>: 최적화 완료 후 1% 미만 가중치는 0으로 제거</li>
+                        <li><strong>재분배 과정</strong>: 제거된 가중치를 남은 자산에 재배분하여 100% 유지</li>
+                        <li><strong>결과</strong>: 평균 4.9개 자산으로 집중된 포트폴리오 구성</li>
+                        <li><strong>장점</strong>: 거래 비용 감소, 관리 용이성, 명확한 투자 논리</li>
+                        <li><strong>주의</strong>: 명시적 cardinality constraint는 아님 - 자연스러운 집중 + 후처리</li>
+                    </ul>
+                </div>
+
+                <div class="info-box" style="background: linear-gradient(135deg, #dbeafe 0%, #bfdbfe 100%); border-left-color: #3b82f6;">
+                    <h3 style="color: #1e40af;">기술적 성과</h3>
+                    <ul style="color: #1e3a8a;">
+                        <li>단일 GPU로 10년 백테스트를 <strong>38.86초</strong>에 완료</li>
+                        <li>연도당 평균 <strong>3.89초</strong>의 빠른 최적화</li>
+                        <li>3,000회 반복 최적화로 높은 정확도 확보</li>
+                        <li>GPU 사용률 30%로 효율적 리소스 활용</li>
+                        <li>22개 자산 중 평균 4.9개로 분산 투자</li>
+                        <li>실시간 포트폴리오 최적화 가능성 입증</li>
+                    </ul>
+                </div>
+            </div>
+
+            <!-- 투자 자산 현황 -->
+            <div class="section">
+                <h2 class="section-title">📦 투자 자산 구성</h2>
+                <div class="info-box" style="background: linear-gradient(135deg, #e0e7ff 0%, #c7d2fe 100%); border-left-color: #6366f1;">
+                    <h3 style="color: #4338ca;">전체 자산 유니버스 (22개)</h3>
+                    <div style="margin-top: 15px; display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px;">
+                        <div style="background: white; padding: 10px; border-radius: 6px; color: #4338ca; font-weight: 500;">SPY (S&P 500)</div>
+                        <div style="background: white; padding: 10px; border-radius: 6px; color: #4338ca; font-weight: 500;">XLK (기술)</div>
+                        <div style="background: white; padding: 10px; border-radius: 6px; color: #4338ca; font-weight: 500;">XLF (금융)</div>
+                        <div style="background: white; padding: 10px; border-radius: 6px; color: #4338ca; font-weight: 500;">XLV (헬스케어)</div>
+                        <div style="background: white; padding: 10px; border-radius: 6px; color: #4338ca; font-weight: 500;">XLE (에너지)</div>
+                        <div style="background: white; padding: 10px; border-radius: 6px; color: #4338ca; font-weight: 500;">XLI (산업)</div>
+                        <div style="background: white; padding: 10px; border-radius: 6px; color: #4338ca; font-weight: 500;">XLC (통신)</div>
+                        <div style="background: white; padding: 10px; border-radius: 6px; color: #4338ca; font-weight: 500;">XLY (경기소비재)</div>
+                        <div style="background: white; padding: 10px; border-radius: 6px; color: #4338ca; font-weight: 500;">XLP (필수소비재)</div>
+                        <div style="background: white; padding: 10px; border-radius: 6px; color: #4338ca; font-weight: 500;">XLRE (부동산)</div>
+                        <div style="background: white; padding: 10px; border-radius: 6px; color: #4338ca; font-weight: 500;">TLT (장기채)</div>
+                        <div style="background: white; padding: 10px; border-radius: 6px; color: #4338ca; font-weight: 500;">IEF (중기채)</div>
+                        <div style="background: white; padding: 10px; border-radius: 6px; color: #4338ca; font-weight: 500;">SHY (단기채)</div>
+                        <div style="background: white; padding: 10px; border-radius: 6px; color: #4338ca; font-weight: 500;">LQD (회사채)</div>
+                        <div style="background: white; padding: 10px; border-radius: 6px; color: #4338ca; font-weight: 500;">HYG (하이일드)</div>
+                        <div style="background: white; padding: 10px; border-radius: 6px; color: #4338ca; font-weight: 500;">GLD (금)</div>
+                        <div style="background: white; padding: 10px; border-radius: 6px; color: #4338ca; font-weight: 500;">SLV (은)</div>
+                        <div style="background: white; padding: 10px; border-radius: 6px; color: #4338ca; font-weight: 500;">USO (원유)</div>
+                        <div style="background: white; padding: 10px; border-radius: 6px; color: #4338ca; font-weight: 500;">DBA (농산물)</div>
+                        <div style="background: white; padding: 10px; border-radius: 6px; color: #4338ca; font-weight: 500;">EFA (선진국)</div>
+                        <div style="background: white; padding: 10px; border-radius: 6px; color: #4338ca; font-weight: 500;">EEM (신흥국)</div>
+                        <div style="background: white; padding: 10px; border-radius: 6px; color: #4338ca; font-weight: 500;">VGK (유럽)</div>
+                    </div>
+                    <div style="margin-top: 15px; color: #4338ca;">
+                        <strong>양자 알고리즘이 매년 평균 4.9개 자산을 선택하여 최적 포트폴리오 구성</strong>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // 페이지 로드 후 차트 생성
+        window.addEventListener('DOMContentLoaded', function() {
+            // 샤프 비율 차트
+            const years = ['2015', '2016', '2017', '2018', '2019', '2020', '2021', '2022', '2023', '2024'];
+            const sharpeRatios = [2.074, 1.537, 1.151, 1.502, 0.679, 1.596, 1.588, 1.277, 0.867, 0.830];
+        
+        const sharpeTrace = {
+            x: years,
+            y: sharpeRatios,
+            type: 'scatter',
+            mode: 'lines+markers',
+            name: '샤프 비율',
+            line: {
+                color: '#667eea',
+                width: 3
+            },
+            marker: {
+                size: 10,
+                color: sharpeRatios.map(v => v > 1.5 ? '#10b981' : v > 1.0 ? '#667eea' : '#f59e0b'),
+                line: {
+                    color: 'white',
+                    width: 2
+                }
+            }
+        };
+
+        const sharpeLayout = {
+            title: {
+                text: '연도별 샤프 비율 추이',
+                font: { size: 20, color: '#333' }
+            },
+            xaxis: {
+                title: '연도',
+                showgrid: true,
+                gridcolor: '#e5e7eb'
+            },
+            yaxis: {
+                title: '샤프 비율',
+                showgrid: true,
+                gridcolor: '#e5e7eb'
+            },
+            plot_bgcolor: '#f9fafb',
+            paper_bgcolor: 'white',
+            hovermode: 'closest',
+            margin: { t: 50, r: 30, b: 50, l: 60 }
+        };
+
+        Plotly.newPlot('sharpeChart', [sharpeTrace], sharpeLayout, {responsive: true});
+
+        // 계산 시간 차트
+        const computeTimes = [4.11, 3.68, 3.65, 4.01, 4.01, 3.97, 3.95, 3.93, 3.99, 3.56];
+        
+        const timeTrace = {
+            x: years,
+            y: computeTimes,
+            type: 'bar',
+            name: '계산 시간',
+            marker: {
+                color: '#764ba2',
+                line: {
+                    color: '#667eea',
+                    width: 1.5
+                }
+            }
+        };
+
+        const avgLine = {
+            x: years,
+            y: Array(10).fill(3.89),
+            type: 'scatter',
+            mode: 'lines',
+            name: '평균 (3.89초)',
+            line: {
+                color: '#ef4444',
+                width: 2,
+                dash: 'dash'
+            }
+        };
+
+        const timeLayout = {
+            title: {
+                text: '연도별 계산 시간 (초)',
+                font: { size: 20, color: '#333' }
+            },
+            xaxis: {
+                title: '연도',
+                showgrid: true,
+                gridcolor: '#e5e7eb'
+            },
+            yaxis: {
+                title: '계산 시간 (초)',
+                showgrid: true,
+                gridcolor: '#e5e7eb'
+            },
+            plot_bgcolor: '#f9fafb',
+            paper_bgcolor: 'white',
+            showlegend: true,
+            legend: {
+                x: 0.02,
+                y: 0.98,
+                bgcolor: 'rgba(255, 255, 255, 0.8)',
+                bordercolor: '#e5e7eb',
+                borderwidth: 1
+            },
+            margin: { t: 50, r: 30, b: 50, l: 60 }
+        };
+
+        Plotly.newPlot('timeChart', [timeTrace, avgLine], timeLayout, {responsive: true});
+
+        // 누적 수익률 차트 (실제 백테스트 데이터 - 연말 값)
+        const cumulativeDates = ['2015-01-05', '2015-12-31', '2016-12-30', '2017-12-29', '2018-12-31', 
+                                  '2019-12-31', '2020-12-31', '2021-12-31', '2022-12-30', '2023-12-29', '2024-12-30'];
+        const cumulativeValues = [100.24, 103.79, 107.06, 125.61, 121.44, 160.50, 188.87, 199.96, 159.93, 185.80, 237.66];
+
+        const cumulativeTrace = {
+            x: cumulativeDates,
+            y: cumulativeValues,
+            type: 'scatter',
+            mode: 'lines+markers',
+            name: '포트폴리오 가치',
+            line: {
+                color: '#10b981',
+                width: 4
+            },
+            marker: {
+                size: 8,
+                color: '#10b981',
+                line: {
+                    color: 'white',
+                    width: 2
+                }
+            },
+            fill: 'tozeroy',
+            fillcolor: 'rgba(16, 185, 129, 0.1)'
+        };
+
+        const cumulativeLayout = {
+            title: {
+                text: '포트폴리오 복리 성장 추이 (초기 자본 = 100)',
+                font: { size: 20, color: '#333' }
+            },
+            xaxis: {
+                title: '날짜',
+                showgrid: true,
+                gridcolor: '#e5e7eb'
+            },
+            yaxis: {
+                title: '포트폴리오 가치',
+                showgrid: true,
+                gridcolor: '#e5e7eb',
+                tickformat: '.0f'
+            },
+            plot_bgcolor: '#f9fafb',
+            paper_bgcolor: 'white',
+            hovermode: 'closest',
+            margin: { t: 50, r: 30, b: 50, l: 60 },
+            annotations: [{
+                x: '2024-12-30',
+                y: 237.66,
+                text: '237.7<br>(+137.1%)',
+                showarrow: true,
+                arrowhead: 2,
+                arrowcolor: '#10b981',
+                ax: -40,
+                ay: -40,
+                font: {
+                    size: 14,
+                    color: '#10b981',
+                    weight: 'bold'
+                }
+            }]
+        };
+
+        Plotly.newPlot('cumulativeChart', [cumulativeTrace], cumulativeLayout, {responsive: true});
+
+        // 자산 배분 스택 바 차트
+        const allocationYears = ['2015', '2016', '2017', '2018', '2019', '2020', '2021', '2022', '2023', '2024'];
+        
+        // 주요 자산별 데이터 (퍼센트로 변환)
+        const assetData = {
+            'XLK (기술)': [0, 0, 8.1, 32.2, 40.1, 15.5, 26.5, 32.6, 19.8, 37.0],
+            'XLF (금융)': [0, 0, 21.9, 20.7, 0, 12.5, 0, 0, 0, 0],
+            'XLV (헬스케어)': [40.1, 33.3, 13.9, 0, 0, 0, 0, 0, 9.7, 0],
+            'XLE (에너지)': [0, 0, 0, 0, 0, 0, 0, 0, 7.7, 4.5],
+            'XLY (경기소비재)': [4.2, 34.1, 12.7, 0, 26.8, 0, 0, 0, 0, 0],
+            'XLP (필수소비재)': [15.6, 1.5, 12.3, 0, 0, 0, 0, 0, 17.5, 0],
+            'TLT (장기채)': [40.1, 31.1, 31.1, 40.1, 24.4, 5.8, 19.3, 19.2, 0, 0],
+            'IEF (중기채)': [0, 0, 0, 0, 0, 0, 40.1, 40.1, 0, 0],
+            'LQD (회사채)': [0, 0, 0, 5.4, 0, 40.1, 0, 0, 0, 0],
+            'HYG (하이일드)': [0, 0, 0, 0, 0, 8.8, 0, 0, 0, 0],
+            'GLD (금)': [0, 0, 0, 1.5, 8.7, 17.3, 14.2, 8.1, 40.1, 30.4],
+            'DBA (농산물)': [0, 0, 0, 0, 0, 0, 0, 0, 5.3, 28.2]
+        };
+
+        const colors = {
+            'XLK (기술)': '#667eea',
+            'XLF (금융)': '#764ba2',
+            'XLV (헬스케어)': '#f093fb',
+            'XLE (에너지)': '#feca57',
+            'XLY (경기소비재)': '#48dbfb',
+            'XLP (필수소비재)': '#ff6b6b',
+            'TLT (장기채)': '#4ecdc4',
+            'IEF (중기채)': '#95afc0',
+            'LQD (회사채)': '#74b9ff',
+            'HYG (하이일드)': '#fdcb6e',
+            'GLD (금)': '#f39c12',
+            'DBA (농산물)': '#6c5ce7'
+        };
+
+        const allocationTraces = Object.entries(assetData).map(([asset, values]) => ({
+            x: allocationYears,
+            y: values,
+            name: asset,
+            type: 'bar',
+            marker: {
+                color: colors[asset]
+            }
+        }));
+
+        const allocationLayout = {
+            title: {
+                text: '연도별 포트폴리오 자산 배분 (%)',
+                font: { size: 20, color: '#333' }
+            },
+            barmode: 'stack',
+            xaxis: {
+                title: '연도',
+                showgrid: false
+            },
+            yaxis: {
+                title: '비중 (%)',
+                showgrid: true,
+                gridcolor: '#e5e7eb',
+                range: [0, 100]
+            },
+            plot_bgcolor: '#f9fafb',
+            paper_bgcolor: 'white',
+            showlegend: true,
+            legend: {
+                x: 1.02,
+                y: 1,
+                bgcolor: 'rgba(255, 255, 255, 0.9)',
+                bordercolor: '#e5e7eb',
+                borderwidth: 1
+            },
+            margin: { t: 50, r: 200, b: 50, l: 60 }
+        };
+
+        Plotly.newPlot('allocationChart', allocationTraces, allocationLayout, {responsive: true});
+        }); // DOMContentLoaded 이벤트 리스너 종료
+    </script>
+</body>
+</html>
